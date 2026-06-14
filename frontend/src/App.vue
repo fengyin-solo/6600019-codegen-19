@@ -29,20 +29,33 @@
           <label class="text-gray-400 text-xs">触发阈值: {{ store.threshold.toFixed(1) }}</label>
           <input type="range" v-model.number="store.threshold" min="1" max="10" step="0.5" class="w-full" />
         </div>
+        <div>
+          <label class="text-gray-400 text-xs">低置信度阈值: {{ (store.lowConfidenceThreshold * 100).toFixed(0) }}%</label>
+          <input type="range" v-model.number="store.lowConfidenceThreshold" min="0.3" max="1.0" step="0.05" class="w-full" />
+        </div>
         <button @click="runPick" class="w-full bg-cyan-600 py-2 rounded text-sm hover:bg-cyan-500">
           运行自动拾取
         </button>
       </div>
 
+      <!-- Review Task List -->
+      <ReviewTaskList />
+
       <!-- Picks -->
       <div class="bg-gray-800 rounded-xl p-3">
         <h3 class="text-cyan-300 font-bold text-sm mb-2">震相拾取结果</h3>
-        <div v-for="p in store.picks" :key="p.id" class="flex justify-between bg-gray-700 rounded p-2 mb-1 text-sm">
+        <div v-for="p in store.picks" :key="p.id" class="flex justify-between bg-gray-700 rounded p-2 mb-1 text-sm"
+          :class="p.confidence < store.lowConfidenceThreshold ? 'ring-1 ring-orange-500' : ''">
           <span :class="p.type === 'P' ? 'text-red-400' : 'text-blue-400'">{{ p.type }} 波</span>
           <span>{{ p.time.toFixed(2) }}s</span>
-          <span class="text-gray-400">{{ (p.confidence * 100).toFixed(0) }}%</span>
+          <span :class="p.confidence < store.lowConfidenceThreshold ? 'text-orange-400' : 'text-gray-400'">
+            {{ (p.confidence * 100).toFixed(0) }}%
+          </span>
         </div>
         <div v-if="!store.picks.length" class="text-gray-600 text-xs">加载数据后运行拾取</div>
+        <div v-if="store.lowConfidencePicks.length" class="mt-2 text-orange-400 text-xs">
+          {{ store.lowConfidencePicks.length }} 条低置信度结果需复核
+        </div>
       </div>
 
       <!-- Stations -->
@@ -79,6 +92,7 @@
 <script setup lang="ts">
 import { useSeismicStore } from './store/seismic'
 import WaveformChart from './components/WaveformChart.vue'
+import ReviewTaskList from './components/ReviewTaskList.vue'
 
 const store = useSeismicStore()
 
@@ -89,5 +103,6 @@ function onUpload(e: Event) {
 
 function runPick() {
   store.picks = store.staLtaPicking()
+  store.createReviewTasksFromPicks(store.picks)
 }
 </script>
